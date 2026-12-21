@@ -2,3 +2,6 @@ credential.txt
 **/target/
 **/node_modules/
 **/.env
+
+credential.txt
+node_modules/
