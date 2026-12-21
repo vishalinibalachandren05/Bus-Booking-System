@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bookings - BusGo Admin</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <link rel="stylesheet" href="../../css/admin.css">
+</head>
+<body>
+<div class="admin-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">🚌 BusGo Admin</div>
+    <nav class="sidebar-nav">
+      <a href="admin-dashboard.html">📊 Dashboard</a>
+      <a href="admin-bus-control.html">🚌 Bus Control</a>
+      <a href="admin-bookings.html" class="active">🎫 Bookings</a>
+      <a href="admin-users.html">👥 Users</a>
+      <a href="#" onclick="logout()">🚪 Logout</a>
+    </nav>
+  </aside>
+  <main class="admin-main">
+    <div class="admin-header"><h1>All Bookings</h1></div>
+    <div class="card">
+      <table class="table">
+        <thead>
+          <tr><th>Ref</th><th>User</th><th>Route</th><th>Date</th><th>Seats</th><th>Amount</th><th>Status</th></tr>
+        </thead>
+        <tbody id="bookings-tbody">
+          <tr><td colspan="7" style="text-align:center;color:#64748b;">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<script src="../../js/api.js"></script>
+<script>
+  if (!requireAdmin()) throw new Error();
+  async function load() {
+    const bookings = await apiCall('/admin/bookings');
+    const tbody = document.getElementById('bookings-tbody');
+    tbody.innerHTML = bookings.reverse().map(b => `
+      <tr>
+        <td style="font-weight:600;color:var(--primary);">${b.bookingRef}</td>
+        <td>${b.user?.name || '—'}</td>
+        <td>${b.fromCity} → ${b.toCity}</td>
+        <td>${b.journeyDate}</td>
+        <td>${b.seatIds?.split(',').length}</td>
+        <td style="font-weight:700;">₹${b.totalAmount}</td>
+        <td><span class="badge badge-${b.status === 'CONFIRMED' ? 'success' : b.status === 'CANCELLED' ? 'danger' : 'warning'}">${b.status}</span></td>
+      </tr>
+    `).join('');
+  }
+  function logout() { clearAuth(); window.location.href = 'admin-login.html'; }
+  load();
+</script>
+</body>
+</html>

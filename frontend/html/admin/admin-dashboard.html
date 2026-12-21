@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - BusGo</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <link rel="stylesheet" href="../../css/admin.css">
+</head>
+<body>
+<div class="admin-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">🚌 BusGo Admin</div>
+    <nav class="sidebar-nav">
+      <a href="admin-dashboard.html" class="active">📊 Dashboard</a>
+      <a href="admin-bus-control.html">🚌 Bus Control</a>
+      <a href="admin-bookings.html">🎫 Bookings</a>
+      <a href="admin-users.html">👥 Users</a>
+      <a href="#" onclick="logout()">🚪 Logout</a>
+    </nav>
+  </aside>
+  <main class="admin-main">
+    <div class="admin-header">
+      <h1>Dashboard Overview</h1>
+      <span id="admin-name"></span>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-icon blue">🚌</div><div><div class="stat-value" id="total-buses">—</div><div class="stat-label">Total Buses</div></div></div>
+      <div class="stat-card"><div class="stat-icon green">👥</div><div><div class="stat-value" id="total-users">—</div><div class="stat-label">Registered Users</div></div></div>
+      <div class="stat-card"><div class="stat-icon orange">🎫</div><div><div class="stat-value" id="total-bookings">—</div><div class="stat-label">Total Bookings</div></div></div>
+      <div class="stat-card"><div class="stat-icon purple">✅</div><div><div class="stat-value" id="confirmed">—</div><div class="stat-label">Confirmed Bookings</div></div></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px;">
+      <div class="card">
+        <h3 style="font-size:1rem;font-weight:700;margin-bottom:20px;">Recent Bookings</h3>
+        <div id="recent-bookings"><p style="color:#64748b;">Loading...</p></div>
+      </div>
+      <div class="card">
+        <h3 style="font-size:1rem;font-weight:700;margin-bottom:20px;">Quick Actions</h3>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <a href="admin-bus-control.html" class="btn btn-primary">➕ Add New Bus</a>
+          <a href="admin-bookings.html" class="btn btn-outline">📋 View All Bookings</a>
+          <a href="admin-users.html" class="btn btn-outline">👥 Manage Users</a>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../../js/api.js"></script>
+<script>
+  if (!requireAdmin()) throw new Error();
+  document.getElementById('admin-name').textContent = getUser()?.name;
+
+  async function loadDashboard() {
+    try {
+      const stats = await apiCall('/admin/dashboard');
+      document.getElementById('total-buses').textContent = stats.totalBuses;
+      document.getElementById('total-users').textContent = stats.totalUsers;
+      document.getElementById('total-bookings').textContent = stats.totalBookings;
+
+      const bookings = await apiCall('/admin/bookings');
+      const confirmed = bookings.filter(b => b.status === 'CONFIRMED').length;
+      document.getElementById('confirmed').textContent = confirmed;
+
+      const recent = bookings.slice(-5).reverse();
+      document.getElementById('recent-bookings').innerHTML = recent.map(b => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f1f5f9;font-size:0.9rem;">
+          <div>
+            <div style="font-weight:600;">${b.bookingRef}</div>
+            <div style="color:#64748b;font-size:0.8rem;">${b.fromCity} → ${b.toCity}</div>
+          </div>
+          <span class="badge badge-${b.status === 'CONFIRMED' ? 'success' : b.status === 'CANCELLED' ? 'danger' : 'warning'}">${b.status}</span>
+        </div>
+      `).join('');
+    } catch (e) { console.error(e); }
+  }
+
+  function logout() { clearAuth(); window.location.href = 'admin-login.html'; }
+  loadDashboard();
+</script>
+</body>
+</html>

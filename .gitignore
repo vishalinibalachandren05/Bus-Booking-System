@@ -1,0 +1,4 @@
+credential.txt
+**/target/
+**/node_modules/
+**/.env

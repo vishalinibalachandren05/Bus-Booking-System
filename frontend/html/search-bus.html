@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Search Buses - BusGo</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<nav>
+  <a href="index.html" class="logo">🚌 BusGo</a>
+  <div class="nav-links">
+    <a href="dashboard.html">Dashboard</a>
+    <a href="booking-history.html">My Bookings</a>
+    <a href="index.html" id="nav-logout" class="btn-nav">Logout</a>
+  </div>
+</nav>
+
+<div style="background:#fff;border-bottom:1px solid #e2e8f0;padding:20px 24px;">
+  <div class="container" style="padding:0;">
+    <div class="search-grid">
+      <div class="form-group" style="margin:0">
+        <label>From</label>
+        <input type="text" id="from-city" />
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>To</label>
+        <input type="text" id="to-city" />
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>Date</label>
+        <input type="date" id="journey-date" />
+      </div>
+      <button class="btn btn-primary" onclick="searchBuses()">🔍 Search</button>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div id="result-header" style="margin-bottom:20px;display:none;">
+    <h2 id="result-title" style="font-size:1.3rem;font-weight:700;"></h2>
+    <p id="result-count" style="color:#64748b;"></p>
+  </div>
+
+  <div id="buses-list">
+    <div style="text-align:center;padding:60px;color:#64748b;">
+      <div style="font-size:3rem;margin-bottom:16px;">🔍</div>
+      <p>Search for buses to see results</p>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+  initNav();
+
+  const params = new URLSearchParams(window.location.search);
+  const fromParam = params.get('from');
+  const toParam = params.get('to');
+  const dateParam = params.get('date');
+
+  if (fromParam && toParam && dateParam) {
+    document.getElementById('from-city').value = fromParam;
+    document.getElementById('to-city').value = toParam;
+    document.getElementById('journey-date').value = dateParam;
+    searchBuses();
+  } else {
+    document.getElementById('journey-date').valueAsDate = new Date();
+  }
+
+  async function searchBuses() {
+    const from = document.getElementById('from-city').value.trim();
+    const to = document.getElementById('to-city').value.trim();
+    const date = document.getElementById('journey-date').value;
+    if (!from || !to || !date) { alert('Fill all fields'); return; }
+
+    const container = document.getElementById('buses-list');
+    container.innerHTML = '<div style="text-align:center;padding:40px;color:#64748b;">Searching buses...</div>';
+
+    try {
+      const buses = await apiCall(`/buses/search?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${date}`, 'GET', null, false);
+
+      document.getElementById('result-header').style.display = 'block';
+      document.getElementById('result-title').textContent = `${from} → ${to}`;
+      document.getElementById('result-count').textContent = `${buses.length} bus(es) found on ${date}`;
+
+      if (buses.length === 0) {
+        container.innerHTML = '<div style="text-align:center;padding:60px;color:#64748b;"><div style="font-size:3rem;">😔</div><p>No buses found for this route</p></div>';
+        return;
+      }
+
+      container.innerHTML = buses.map(bus => `
+        <div class="bus-card">
+          <div>
+            <div class="bus-name">${bus.busName}</div>
+            <div class="bus-type">${bus.busType}</div>
+            <div style="color:#64748b;font-size:0.82rem;margin-top:4px;">#${bus.busNumber}</div>
+          </div>
+          <div>
+            <div class="bus-time">${formatTime(bus.departureTime)}</div>
+            <div class="bus-route">${bus.fromCity}</div>
+          </div>
+          <div>
+            <div class="bus-time">${formatTime(bus.arrivalTime)}</div>
+            <div class="bus-route">${bus.toCity}</div>
+          </div>
+          <div>
+            <div class="bus-price">₹${bus.pricePerSeat}</div>
+            <div class="bus-seats">✅ ${bus.availableSeats} seats left</div>
+            <button class="btn btn-primary" style="margin-top:10px;" onclick="selectBus(${bus.id}, '${date}')">
+              Select Seats →
+            </button>
+          </div>
+        </div>
+      `).join('');
+    } catch (e) {
+      container.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+    }
+  }
+
+  function selectBus(busId, date) {
+    if (!getToken()) {
+      if (confirm('Please login to book a ticket. Go to login?')) window.location.href = 'login.html';
+      return;
+    }
+    window.location.href = `seat-selection.html?busId=${busId}&date=${date}`;
+  }
+</script>
+</body>
+</html>

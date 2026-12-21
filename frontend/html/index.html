@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BusGo - Book Bus Tickets Online</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; padding: 60px 20px; max-width: 1100px; margin: 0 auto; }
+    .feature-card { background: #fff; border-radius: 16px; padding: 32px 24px; text-align: center; box-shadow: 0 4px 24px rgba(0,0,0,0.06); }
+    .feature-icon { font-size: 2.4rem; margin-bottom: 16px; }
+    .feature-card h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+    .feature-card p { color: #64748b; font-size: 0.9rem; line-height: 1.6; }
+    .section-title { text-align: center; font-size: 2rem; font-weight: 800; margin-bottom: 8px; }
+    .section-sub { text-align: center; color: #64748b; margin-bottom: 40px; }
+    footer { background: #1e293b; color: #94a3b8; text-align: center; padding: 24px; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="index.html" class="logo">🚌 BusGo</a>
+  <div class="nav-links">
+    <a href="login.html">Login</a>
+    <a href="signup.html" class="btn-nav">Sign Up</a>
+  </div>
+</nav>
+
+<section class="hero">
+  <h1>🚌 Book Bus Tickets Online</h1>
+  <p>Fast, simple and secure bus ticket booking across India</p>
+
+  <div class="search-box">
+    <div class="search-grid">
+      <div class="form-group" style="margin:0">
+        <label>From City</label>
+        <input type="text" id="from-city" placeholder="e.g. Chennai" />
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>To City</label>
+        <input type="text" id="to-city" placeholder="e.g. Bangalore" />
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>Journey Date</label>
+        <input type="date" id="journey-date" />
+      </div>
+      <button class="btn btn-secondary btn-lg" onclick="searchBuses()">🔍 Search</button>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div style="padding: 60px 20px 0; text-align:center;">
+    <h2 class="section-title">Why Choose BusGo?</h2>
+    <p class="section-sub">Trusted by millions of passengers every day</p>
+  </div>
+  <div class="features">
+    <div class="feature-card">
+      <div class="feature-icon">⚡</div>
+      <h3>Instant Booking</h3>
+      <p>Book your seat in seconds with our lightning-fast booking engine</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🛡️</div>
+      <h3>Secure Payments</h3>
+      <p>OTP-verified payments with UPI, Cards, and Net Banking</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🎯</div>
+      <h3>Choose Your Seat</h3>
+      <p>Pick your preferred seat from an interactive seat map</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">📱</div>
+      <h3>Easy Cancellation</h3>
+      <p>Cancel anytime with hassle-free refund process</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>© 2026 BusGo. All rights reserved. | Made with ❤️ in India</p>
+</footer>
+
+<script>
+  // Set default date to today
+  // document.getElementById('journey-date').valueAsDate = new Date();
+
+  function searchBuses() {
+    const from = document.getElementById('from-city').value.trim();
+    const to = document.getElementById('to-city').value.trim();
+    const date = document.getElementById('journey-date').value;
+    if (!from || !to || !date) {
+      alert('Please fill all search fields');
+      return;
+    }
+    // window.location.href = `search-bus.html?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${date}`;
+    window.location.href = 'login.html';
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Bookings - BusGo</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<nav>
+  <a href="index.html" class="logo">🚌 BusGo</a>
+  <div class="nav-links">
+    <a href="dashboard.html">Dashboard</a>
+    <a href="search-bus.html">Book Ticket</a>
+    <a href="#" id="nav-logout" class="btn-nav">Logout</a>
+  </div>
+</nav>
+
+<div class="container">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+    <div>
+      <h2 style="font-size:1.5rem;font-weight:800;">My Bookings</h2>
+      <p style="color:#64748b;">All your bus ticket bookings</p>
+    </div>
+    <a href="search-bus.html" class="btn btn-primary">+ Book New Ticket</a>
+  </div>
+
+  <div id="alert-box"></div>
+
+  <div class="card">
+    <div id="bookings-table">
+      <div style="text-align:center;padding:40px;color:#64748b;">Loading bookings...</div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+  if (!requireAuth()) throw new Error();
+  initNav();
+
+  async function loadBookings() {
+    try {
+      const bookings = await apiCall('/bookings/my');
+      const container = document.getElementById('bookings-table');
+
+      if (bookings.length === 0) {
+        container.innerHTML = '<div style="text-align:center;padding:60px;color:#64748b;"><div style="font-size:3rem;margin-bottom:16px;">🎫</div><p>No bookings yet</p><a href="search-bus.html" class="btn btn-primary" style="margin-top:16px;">Book Your First Ticket</a></div>';
+        return;
+      }
+
+      container.innerHTML = `
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Booking Ref</th>
+              <th>Route</th>
+              <th>Journey Date</th>
+              <th>Seats</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bookings.reverse().map(b => `
+              <tr>
+                <td><span style="font-weight:600;color:var(--primary);">${b.bookingRef}</span></td>
+                <td>${b.fromCity} → ${b.toCity}</td>
+                <td>${formatDate(b.journeyDate)}</td>
+                <td>${b.seatIds.split(',').length} seat(s)</td>
+                <td style="font-weight:700;">₹${b.totalAmount.toLocaleString('en-IN')}</td>
+                <td><span class="badge badge-${b.status === 'CONFIRMED' ? 'success' : b.status === 'CANCELLED' ? 'danger' : 'warning'}">${b.status}</span></td>
+                <td>
+                  ${b.status !== 'CANCELLED' ? `<button class="btn btn-danger" style="padding:6px 14px;font-size:0.82rem;" onclick="cancelBooking(${b.id})">Cancel</button>` : '<span style="color:#64748b;font-size:0.85rem;">—</span>'}
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    } catch (e) {
+      document.getElementById('bookings-table').innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+    }
+  }
+
+  async function cancelBooking(id) {
+    if (!confirm('Are you sure you want to cancel this booking?')) return;
+    try {
+      await apiCall(`/bookings/${id}/cancel`, 'PUT');
+      showAlert('alert-box', 'Booking cancelled successfully', 'success');
+      loadBookings();
+    } catch (e) {
+      showAlert('alert-box', e.message, 'error');
+    }
+  }
+
+  loadBookings();
+</script>
+</body>
+</html>

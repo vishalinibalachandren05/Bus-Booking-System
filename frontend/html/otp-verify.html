@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OTP Verification - BusGo</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .otp-container {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+    }
+    .otp-card {
+      background: #fff;
+      border-radius: 20px;
+      padding: 48px 40px;
+      max-width: 440px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.1);
+    }
+    .otp-icon { font-size: 3.5rem; margin-bottom: 16px; }
+    .otp-card h2 { font-size: 1.6rem; font-weight: 800; margin-bottom: 8px; }
+    .otp-card p { color: #64748b; margin-bottom: 8px; }
+    .email-badge { background: #eff6ff; color: var(--primary); padding: 6px 16px; border-radius: 20px; font-size: 0.9rem; font-weight: 600; display: inline-block; margin-bottom: 24px; }
+    .resend-btn { background: none; border: none; color: var(--primary); cursor: pointer; font-size: 0.9rem; font-weight: 600; margin-top: 16px; }
+    .timer { color: #64748b; font-size: 0.9rem; margin-top: 12px; }
+  </style>
+</head>
+<body>
+
+<div class="otp-container">
+  <div class="otp-card">
+    <div class="otp-icon">📧</div>
+    <h2>Verify Your Email</h2>
+    <p>We've sent a 6-digit OTP to</p>
+    <div class="email-badge" id="display-email"></div>
+    <div id="alert-box"></div>
+
+    <div class="otp-inputs">
+      <input type="text" maxlength="1" class="otp-input" />
+      <input type="text" maxlength="1" class="otp-input" />
+      <input type="text" maxlength="1" class="otp-input" />
+      <input type="text" maxlength="1" class="otp-input" />
+      <input type="text" maxlength="1" class="otp-input" />
+      <input type="text" maxlength="1" class="otp-input" />
+    </div>
+
+    <button class="btn btn-primary btn-full btn-lg" onclick="verifyOtp()">Verify OTP</button>
+    <div class="timer" id="timer-text">Resend OTP in <span id="countdown">60</span>s</div>
+    <button class="resend-btn" id="resend-btn" style="display:none" onclick="resendOtp()">Resend OTP</button>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const email = params.get('email');
+  const purpose = params.get('purpose') || 'SIGNUP';
+
+  document.getElementById('display-email').textContent = email;
+
+  // OTP input auto-focus
+  const inputs = document.querySelectorAll('.otp-input');
+  inputs.forEach((input, i) => {
+    input.addEventListener('input', () => {
+      if (input.value && i < inputs.length - 1) inputs[i + 1].focus();
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && !input.value && i > 0) inputs[i - 1].focus();
+    });
+  });
+
+  // Timer
+  let seconds = 60;
+  const countdown = document.getElementById('countdown');
+  const timerText = document.getElementById('timer-text');
+  const resendBtn = document.getElementById('resend-btn');
+  const timer = setInterval(() => {
+    seconds--;
+    countdown.textContent = seconds;
+    if (seconds <= 0) {
+      clearInterval(timer);
+      timerText.style.display = 'none';
+      resendBtn.style.display = 'inline-block';
+    }
+  }, 1000);
+
+  async function verifyOtp() {
+    const otp = Array.from(inputs).map(i => i.value).join('');
+    if (otp.length !== 6) return showAlert('alert-box', 'Enter complete 6-digit OTP', 'error');
+
+    try {
+      if (purpose === 'SIGNUP') {
+        await apiCall('/auth/verify-otp', 'POST', { email, otp }, false);
+        showAlert('alert-box', 'Email verified! Redirecting to login...', 'success');
+        setTimeout(() => window.location.href = 'login.html', 1500);
+      } else if (purpose === 'PAYMENT') {
+        // Payment OTP handled in payment page
+        window._paymentOtp = otp;
+        window.parent && window.parent.postMessage({ otp }, '*');
+        document.dispatchEvent(new CustomEvent('otpVerified', { detail: { otp } }));
+      }
+    } catch (e) {
+      showAlert('alert-box', e.message, 'error');
+      inputs.forEach(i => i.value = '');
+      inputs[0].focus();
+    }
+  }
+
+  async function resendOtp() {
+    try {
+      await apiCall('/otp/send', 'POST', { contact: email, type: 'EMAIL', purpose }, false);
+      showAlert('alert-box', 'OTP resent!', 'success');
+    } catch (e) {
+      showAlert('alert-box', e.message, 'error');
+    }
+  }
+</script>
+</body>
+</html>

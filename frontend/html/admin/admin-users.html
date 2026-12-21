@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Users - BusGo Admin</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <link rel="stylesheet" href="../../css/admin.css">
+</head>
+<body>
+<div class="admin-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">🚌 BusGo Admin</div>
+    <nav class="sidebar-nav">
+      <a href="admin-dashboard.html">📊 Dashboard</a>
+      <a href="admin-bus-control.html">🚌 Bus Control</a>
+      <a href="admin-bookings.html">🎫 Bookings</a>
+      <a href="admin-users.html" class="active">👥 Users</a>
+      <a href="#" onclick="logout()">🚪 Logout</a>
+    </nav>
+  </aside>
+  <main class="admin-main">
+    <div class="admin-header"><h1>Registered Users</h1></div>
+    <div class="card">
+      <table class="table">
+        <thead>
+          <tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Verified</th><th>Joined</th></tr>
+        </thead>
+        <tbody id="users-tbody">
+          <tr><td colspan="6" style="text-align:center;color:#64748b;">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<script src="../../js/api.js"></script>
+<script>
+  if (!requireAdmin()) throw new Error();
+  async function load() {
+    const users = await apiCall('/admin/users');
+    const tbody = document.getElementById('users-tbody');
+    tbody.innerHTML = users.map(u => `
+      <tr>
+        <td style="font-weight:600;">${u.name}</td>
+        <td>${u.email}</td>
+        <td>${u.phone}</td>
+        <td><span class="badge badge-${u.role === 'ADMIN' ? 'danger' : 'primary'}">${u.role}</span></td>
+        <td>${u.verified ? '✅' : '❌'}</td>
+        <td style="font-size:0.85rem;">${formatDate(u.createdAt)}</td>
+      </tr>
+    `).join('');
+  }
+  function logout() { clearAuth(); window.location.href = 'admin-login.html'; }
+  load();
+</script>
+</body>
+</html>

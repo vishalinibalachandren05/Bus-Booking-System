@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bus Control - BusGo Admin</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <link rel="stylesheet" href="../../css/admin.css">
+</head>
+<body>
+<div class="admin-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">🚌 BusGo Admin</div>
+    <nav class="sidebar-nav">
+      <a href="admin-dashboard.html">📊 Dashboard</a>
+      <a href="admin-bus-control.html" class="active">🚌 Bus Control</a>
+      <a href="admin-bookings.html">🎫 Bookings</a>
+      <a href="admin-users.html">👥 Users</a>
+      <a href="#" onclick="logout()">🚪 Logout</a>
+    </nav>
+  </aside>
+  <main class="admin-main">
+    <div class="admin-header">
+      <h1>Bus Control</h1>
+      <button class="btn btn-primary" onclick="openModal()">➕ Add New Bus</button>
+    </div>
+
+    <div id="alert-box"></div>
+
+    <div class="card">
+      <table class="table" id="buses-table">
+        <thead>
+          <tr>
+            <th>Bus Name</th><th>Number</th><th>Type</th><th>Route</th><th>Departure</th><th>Price</th><th>Seats</th><th>Status</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="buses-tbody">
+          <tr><td colspan="9" style="text-align:center;color:#64748b;">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<!-- ADD BUS MODAL -->
+<div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:100;display:flex;align-items:center;justify-content:center;" onclick="closeModal(event)">
+  <div style="background:#fff;border-radius:16px;padding:36px;width:580px;max-width:95vw;max-height:90vh;overflow-y:auto;" onclick="e => e.stopPropagation()">
+    <h2 style="font-size:1.3rem;font-weight:700;margin-bottom:24px;">Add New Bus</h2>
+    <div id="modal-alert"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <div class="form-group"><label>Bus Name</label><input id="bus-name" placeholder="Sharma Travels" /></div>
+      <div class="form-group"><label>Bus Number</label><input id="bus-number" placeholder="TN01AB1234" /></div>
+      <div class="form-group"><label>Bus Type</label>
+        <select id="bus-type">
+          <option value="AC">AC</option>
+          <option value="NON_AC">Non-AC</option>
+          <option value="SLEEPER">Sleeper</option>
+          <option value="SEMI_SLEEPER">Semi-Sleeper</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Total Seats</label><input type="number" id="total-seats" value="40" min="1" /></div>
+      <div class="form-group"><label>From City</label><input id="from-city" placeholder="Chennai" /></div>
+      <div class="form-group"><label>To City</label><input id="to-city" placeholder="Bangalore" /></div>
+      <div class="form-group"><label>Departure Time</label><input type="datetime-local" id="dep-time" /></div>
+      <div class="form-group"><label>Arrival Time</label><input type="datetime-local" id="arr-time" /></div>
+      <div class="form-group" style="grid-column:span 2"><label>Price Per Seat (₹)</label><input type="number" id="price" placeholder="500" /></div>
+    </div>
+    <div style="display:flex;gap:12px;margin-top:16px;">
+      <button class="btn btn-primary" onclick="addBus()">Add Bus</button>
+      <button class="btn btn-outline" onclick="document.getElementById('modal').style.display='none'">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="../../js/api.js"></script>
+<script>
+  if (!requireAdmin()) throw new Error();
+
+  async function loadBuses() {
+    try {
+      const buses = await apiCall('/admin/buses');
+      const tbody = document.getElementById('buses-tbody');
+      if (!buses.length) { tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#64748b;">No buses yet</td></tr>'; return; }
+      tbody.innerHTML = buses.map(b => `
+        <tr>
+          <td style="font-weight:600;">${b.busName}</td>
+          <td>${b.busNumber}</td>
+          <td><span class="badge badge-primary">${b.busType}</span></td>
+          <td>${b.fromCity} → ${b.toCity}</td>
+          <td style="font-size:0.85rem;">${new Date(b.departureTime).toLocaleString('en-IN', {dateStyle:'short', timeStyle:'short'})}</td>
+          <td style="font-weight:600;">₹${b.pricePerSeat}</td>
+          <td>${b.availableSeats}/${b.totalSeats}</td>
+          <td><span class="badge badge-${b.status === 'ACTIVE' ? 'success' : 'danger'}">${b.status}</span></td>
+          <td>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-outline" style="padding:5px 10px;font-size:0.78rem;" onclick="resetSeats(${b.id})">Reset Seats</button>
+              <button class="btn btn-danger" style="padding:5px 10px;font-size:0.78rem;" onclick="deleteBus(${b.id})">Delete</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    } catch (e) { showAlert('alert-box', e.message, 'error'); }
+  }
+
+  function openModal() { document.getElementById('modal').style.display = 'flex'; }
+  function closeModal(e) { if (e.target.id === 'modal') document.getElementById('modal').style.display = 'none'; }
+
+  async function addBus() {
+    const bus = {
+      busName: document.getElementById('bus-name').value.trim(),
+      busNumber: document.getElementById('bus-number').value.trim(),
+      busType: document.getElementById('bus-type').value,
+      fromCity: document.getElementById('from-city').value.trim(),
+      toCity: document.getElementById('to-city').value.trim(),
+      departureTime: document.getElementById('dep-time').value,
+      arrivalTime: document.getElementById('arr-time').value,
+      totalSeats: parseInt(document.getElementById('total-seats').value),
+      availableSeats: parseInt(document.getElementById('total-seats').value),
+      pricePerSeat: parseFloat(document.getElementById('price').value)
+    };
+
+    if (!bus.busName || !bus.busNumber || !bus.fromCity || !bus.toCity || !bus.departureTime || !bus.pricePerSeat) {
+      showAlert('modal-alert', 'Fill all required fields', 'error'); return;
+    }
+
+    try {
+      await apiCall('/admin/buses', 'POST', bus);
+      document.getElementById('modal').style.display = 'none';
+      showAlert('alert-box', 'Bus added successfully!', 'success');
+      loadBuses();
+    } catch (e) { showAlert('modal-alert', e.message, 'error'); }
+  }
+
+  async function resetSeats(id) {
+    if (!confirm('Reset all seats to available?')) return;
+    try {
+      await apiCall(`/admin/buses/${id}/reset-seats`, 'POST');
+      showAlert('alert-box', 'Seats reset!', 'success');
+      loadBuses();
+    } catch (e) { showAlert('alert-box', e.message, 'error'); }
+  }
+
+  async function deleteBus(id) {
+    if (!confirm('Delete this bus?')) return;
+    try {
+      await apiCall(`/admin/buses/${id}`, 'DELETE');
+      showAlert('alert-box', 'Bus deleted', 'success');
+      loadBuses();
+    } catch (e) { showAlert('alert-box', e.message, 'error'); }
+  }
+
+  function logout() { clearAuth(); window.location.href = 'admin-login.html'; }
+  loadBuses();
+</script>
+</body>
+</html>

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Select Seats - BusGo</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .page-grid { display: grid; grid-template-columns: 1fr 360px; gap: 24px; }
+    .summary-card { position: sticky; top: 20px; }
+    .passenger-form { margin-top: 20px; }
+    .passenger-entry { border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+    .passenger-entry h4 { font-size: 0.9rem; font-weight: 600; margin-bottom: 12px; color: var(--primary); }
+    @media(max-width:768px) { .page-grid { grid-template-columns: 1fr; } .summary-card { position: static; } }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="index.html" class="logo">🚌 BusGo</a>
+  <div class="nav-links">
+    <a href="dashboard.html">Dashboard</a>
+    <a href="index.html" id="nav-logout" class="btn-nav">Logout</a>
+  </div>
+</nav>
+
+<div class="container">
+  <h2 style="font-size:1.4rem;font-weight:800;margin-bottom:24px;">Choose Your Seats</h2>
+
+  <div class="page-grid">
+    <div>
+      <div class="seat-layout">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+          <div>
+            <div id="bus-name" style="font-size:1.1rem;font-weight:700;"></div>
+            <div id="bus-route" style="color:#64748b;font-size:0.9rem;"></div>
+          </div>
+          <div style="font-size:1.3rem;font-weight:800;color:var(--secondary)" id="bus-price"></div>
+        </div>
+
+        <div style="background:#f8fafc;border-radius:10px;padding:16px;margin-bottom:16px;">
+          <div style="text-align:center;background:#e2e8f0;border-radius:8px;padding:8px;margin-bottom:16px;color:#64748b;font-size:0.85rem;font-weight:600;">🚗 DRIVER</div>
+          <div class="seat-grid" id="seat-grid">Loading...</div>
+        </div>
+
+        <div class="seat-legend">
+          <div class="legend-item">
+            <div class="legend-box" style="background:#f0fdf4;border:2px solid #16a34a;"></div>
+            <span>Available</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-box" style="background:#1a56db;border:2px solid #1e40af;"></div>
+            <span>Selected</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-box" style="background:#fee2e2;border:2px solid #dc2626;"></div>
+            <span>Booked</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="passenger-form" id="passenger-form" style="display:none;">
+        <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:16px;">Passenger Details</h3>
+        <div id="passenger-inputs"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card summary-card">
+        <h3 style="font-size:1rem;font-weight:700;margin-bottom:20px;">Booking Summary</h3>
+        <div id="selected-seats-info">
+          <p style="color:#64748b;text-align:center;padding:20px;">No seats selected</p>
+        </div>
+        <div id="price-summary" style="display:none;">
+          <div style="border-top:1px solid var(--border);margin:16px 0;padding-top:16px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+              <span>Seats</span><span id="seat-count-text">0</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+              <span>Price/seat</span><span id="price-per-text">₹0</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:1.2rem;font-weight:800;color:var(--primary);">
+              <span>Total</span><span id="total-price">₹0</span>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-full btn-lg" onclick="proceedToBook()">Proceed to Book →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+  if (!requireAuth()) throw new Error();
+  initNav();
+
+  const params = new URLSearchParams(window.location.search);
+  const busId = params.get('busId');
+  const journeyDate = params.get('date');
+  let selectedSeats = [];
+  let busData = null;
+  let allSeats = [];
+
+  async function loadSeats() {
+    try {
+      // Load bus info
+      busData = (await apiCall(`/buses/search?from=a&to=b&date=2000-01-01`, 'GET', null, false)).find(() => true);
+      // Just load seats
+      allSeats = await apiCall(`/buses/${busId}/seats`);
+
+      // Get bus details from first seat's bus
+      if (allSeats.length > 0 && allSeats[0].bus) {
+        const b = allSeats[0].bus;
+        document.getElementById('bus-name').textContent = b.busName + ' (' + b.busType + ')';
+        document.getElementById('bus-route').textContent = b.fromCity + ' → ' + b.toCity;
+        document.getElementById('bus-price').textContent = '₹' + b.pricePerSeat + '/seat';
+        busData = b;
+      }
+
+      renderSeats();
+    } catch (e) {
+      document.getElementById('seat-grid').innerHTML = '<p style="color:red">Failed to load seats</p>';
+    }
+  }
+
+  function renderSeats() {
+    const grid = document.getElementById('seat-grid');
+    grid.innerHTML = allSeats.map(seat => `
+      <div class="seat ${seat.status === 'AVAILABLE' ? 'available' : 'booked'} ${selectedSeats.includes(seat.id) ? 'selected' : ''}"
+           onclick="toggleSeat(${seat.id})" id="seat-${seat.id}" title="${seat.seatNumber}">
+        ${seat.seatNumber}
+      </div>
+    `).join('');
+  }
+
+  function toggleSeat(seatId) {
+    const seat = allSeats.find(s => s.id === seatId);
+    if (!seat || seat.status !== 'AVAILABLE') return;
+
+    const idx = selectedSeats.indexOf(seatId);
+    if (idx === -1) selectedSeats.push(seatId);
+    else selectedSeats.splice(idx, 1);
+
+    renderSeats();
+    updateSummary();
+    renderPassengerForms();
+  }
+
+  function updateSummary() {
+    const count = selectedSeats.length;
+    const price = busData ? busData.pricePerSeat : 0;
+    const total = count * price;
+
+    if (count === 0) {
+      document.getElementById('selected-seats-info').innerHTML = '<p style="color:#64748b;text-align:center;padding:20px;">No seats selected</p>';
+      document.getElementById('price-summary').style.display = 'none';
+      return;
+    }
+
+    const names = selectedSeats.map(id => allSeats.find(s => s.id === id)?.seatNumber).join(', ');
+    document.getElementById('selected-seats-info').innerHTML = `
+      <div style="background:#f0fdf4;border-radius:8px;padding:12px;">
+        <div style="font-size:0.85rem;color:#64748b;margin-bottom:4px;">Selected Seats</div>
+        <div style="font-weight:700;color:var(--success);">${names}</div>
+      </div>
+    `;
+    document.getElementById('seat-count-text').textContent = count;
+    document.getElementById('price-per-text').textContent = '₹' + price;
+    document.getElementById('total-price').textContent = '₹' + total.toLocaleString('en-IN');
+    document.getElementById('price-summary').style.display = 'block';
+  }
+
+  function renderPassengerForms() {
+    const container = document.getElementById('passenger-inputs');
+    const form = document.getElementById('passenger-form');
+    if (selectedSeats.length === 0) { form.style.display = 'none'; return; }
+    form.style.display = 'block';
+    container.innerHTML = selectedSeats.map((id, i) => {
+      const seat = allSeats.find(s => s.id === id);
+      return `
+        <div class="passenger-entry">
+          <h4>Passenger ${i + 1} — Seat ${seat?.seatNumber}</h4>
+          <div class="form-group">
+            <label>Name</label>
+            <input type="text" id="pname-${i}" placeholder="Full Name" />
+          </div>
+          <div class="form-group">
+            <label>Age</label>
+            <input type="number" id="page-${i}" placeholder="Age" min="1" max="120" />
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function proceedToBook() {
+    if (selectedSeats.length === 0) { alert('Select at least one seat'); return; }
+
+    const names = [], ages = [];
+    for (let i = 0; i < selectedSeats.length; i++) {
+      const name = document.getElementById(`pname-${i}`)?.value.trim();
+      const age = document.getElementById(`page-${i}`)?.value.trim();
+      if (!name || !age) { alert('Fill all passenger details'); return; }
+      names.push(name);
+      ages.push(parseInt(age));
+    }
+
+    try {
+      const booking = await apiCall('/bookings', 'POST', {
+        busId: parseInt(busId),
+        seatIds: selectedSeats,
+        passengerNames: names,
+        passengerAges: ages,
+        journeyDate
+      });
+      window.location.href = `payment.html?bookingId=${booking.id}&amount=${booking.totalAmount}&ref=${booking.bookingRef}`;
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  loadSeats();
+</script>
+</body>
+</html>

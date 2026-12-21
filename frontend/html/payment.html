@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment - BusGo</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<nav>
+  <a href="index.html" class="logo">🚌 BusGo</a>
+  <div class="nav-links">
+    <a href="dashboard.html">Dashboard</a>
+    <a href="index.html" id="nav-logout" class="btn-nav">Logout</a>
+  </div>
+</nav>
+
+<div class="container" style="max-width:700px;">
+  <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:24px;">Complete Payment</h2>
+  <div id="alert-box"></div>
+
+  <div class="card" style="margin-bottom:20px;">
+    <h3 style="font-size:0.9rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:16px;">Order Summary</h3>
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-size:1rem;font-weight:600;" id="booking-ref-text"></div>
+        <div style="color:#64748b;font-size:0.85rem;">Booking Reference</div>
+      </div>
+      <div style="font-size:2rem;font-weight:800;color:var(--secondary);" id="amount-text"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px;">
+    <h3 style="font-size:0.9rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:16px;">Payment Method</h3>
+    <div class="payment-options">
+      <div class="payment-option active" onclick="selectMethod('UPI', this)">
+        <span style="font-size:1.5rem;">📱</span>
+        <div><div style="font-weight:600;">UPI</div><div style="font-size:0.8rem;color:#64748b;">GPay, PhonePe, Paytm</div></div>
+      </div>
+      <div class="payment-option" onclick="selectMethod('CARD', this)">
+        <span style="font-size:1.5rem;">💳</span>
+        <div><div style="font-weight:600;">Card</div><div style="font-size:0.8rem;color:#64748b;">Credit / Debit Card</div></div>
+      </div>
+      <div class="payment-option" onclick="selectMethod('NET_BANKING', this)">
+        <span style="font-size:1.5rem;">🏦</span>
+        <div><div style="font-weight:600;">Net Banking</div><div style="font-size:0.8rem;color:#64748b;">All major banks</div></div>
+      </div>
+      <div class="payment-option" onclick="selectMethod('WALLET', this)">
+        <span style="font-size:1.5rem;">👝</span>
+        <div><div style="font-weight:600;">Wallet</div><div style="font-size:0.8rem;color:#64748b;">BusGo Wallet</div></div>
+      </div>
+    </div>
+
+    <div id="upi-section">
+      <div class="form-group">
+        <label>UPI ID</label>
+        <input type="text" id="upi-id" placeholder="yourname@upi" />
+      </div>
+    </div>
+    <div id="card-section" style="display:none;">
+      <div class="form-group">
+        <label>Card Number</label>
+        <input type="text" id="card-number" placeholder="1234 5678 9012 3456" maxlength="19" />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div class="form-group">
+          <label>Expiry</label>
+          <input type="text" placeholder="MM/YY" maxlength="5" />
+        </div>
+        <div class="form-group">
+          <label>CVV</label>
+          <input type="text" placeholder="***" maxlength="3" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="otp-card" style="display:none;">
+    <h3 style="font-size:0.9rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Payment OTP</h3>
+    <p style="color:#64748b;font-size:0.85rem;margin-bottom:16px;">Enter the OTP sent to your registered email</p>
+    <div class="otp-inputs">
+      <input type="text" maxlength="1" class="potp-input" />
+      <input type="text" maxlength="1" class="potp-input" />
+      <input type="text" maxlength="1" class="potp-input" />
+      <input type="text" maxlength="1" class="potp-input" />
+      <input type="text" maxlength="1" class="potp-input" />
+      <input type="text" maxlength="1" class="potp-input" />
+    </div>
+  </div>
+
+  <button class="btn btn-secondary btn-full btn-lg" id="pay-btn" onclick="initiatePayment()">
+    Send OTP & Pay
+  </button>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+  if (!requireAuth()) throw new Error();
+  initNav();
+
+  const params = new URLSearchParams(window.location.search);
+  const bookingId = params.get('bookingId');
+  const amount = params.get('amount');
+  const ref = params.get('ref');
+  let selectedMethod = 'UPI';
+  let otpSent = false;
+
+  document.getElementById('booking-ref-text').textContent = ref;
+  document.getElementById('amount-text').textContent = '₹' + parseFloat(amount).toLocaleString('en-IN');
+
+  // OTP inputs
+  const potpInputs = document.querySelectorAll('.potp-input');
+  potpInputs.forEach((inp, i) => {
+    inp.addEventListener('input', () => { if (inp.value && i < potpInputs.length - 1) potpInputs[i + 1].focus(); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Backspace' && !inp.value && i > 0) potpInputs[i - 1].focus(); });
+  });
+
+  function selectMethod(method, el) {
+    selectedMethod = method;
+    document.querySelectorAll('.payment-option').forEach(e => e.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('upi-section').style.display = method === 'UPI' ? 'block' : 'none';
+    document.getElementById('card-section').style.display = method === 'CARD' ? 'block' : 'none';
+  }
+
+  async function initiatePayment() {
+    if (!otpSent) {
+      try {
+        await apiCall('/payments/send-otp', 'POST');
+        document.getElementById('otp-card').style.display = 'block';
+        document.getElementById('pay-btn').textContent = '✅ Confirm & Pay ₹' + parseFloat(amount).toLocaleString('en-IN');
+        otpSent = true;
+        showAlert('alert-box', 'OTP sent to your email', 'success');
+      } catch (e) {
+        showAlert('alert-box', e.message, 'error');
+      }
+      return;
+    }
+
+    const otp = Array.from(potpInputs).map(i => i.value).join('');
+    if (otp.length !== 6) { showAlert('alert-box', 'Enter complete OTP', 'error'); return; }
+
+    try {
+      document.getElementById('pay-btn').textContent = 'Processing...';
+      document.getElementById('pay-btn').disabled = true;
+
+      const res = await apiCall('/payments/process', 'POST', {
+        bookingId: parseInt(bookingId),
+        paymentMethod: selectedMethod,
+        otp,
+        upiId: document.getElementById('upi-id')?.value
+      });
+
+      showAlert('alert-box', '🎉 Payment successful! Booking confirmed.', 'success');
+      setTimeout(() => window.location.href = `booking-history.html`, 2000);
+    } catch (e) {
+      showAlert('alert-box', e.message, 'error');
+      document.getElementById('pay-btn').textContent = '✅ Confirm & Pay';
+      document.getElementById('pay-btn').disabled = false;
+    }
+  }
+</script>
+</body>
+</html>
